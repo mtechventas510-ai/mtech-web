@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M-TECH Servicios & Accesorios</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Segoe UI,Arial;background:#111;color:#fff}
+button,input,select{cursor:pointer;font-family:inherit}
+.header{background:#fff;padding:1rem;border-bottom:3px solid #ff0000;position:sticky;top:0;z-index:10}
+.header-content{max-width:1200px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.logo{font-size:1.6rem;font-weight:bold;color:#ff0000}
+.hero{text-align:center;padding:2.5rem 1rem;color:#fff}
+.search{padding:.4rem .8rem;border-radius:20px;border:2px solid #ff0000}
+.filters{display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap}
+.filter-btn{padding:.4rem 1rem;border-radius:20px;border:2px solid #fff;background:none;color:#fff}
+.filter-btn.active{background:#ff0000;border-color:#ff0000}
+.products{max-width:1200px;margin:auto;padding:2rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem}
+.product{background:#fff;color:#000;border-radius:15px;padding:1rem;display:flex;flex-direction:column;gap:.3rem}
+.product-img{text-align:center;font-size:3rem}
+.badge{font-size:.7rem;padding:3px 8px;border-radius:12px;display:inline-block;margin-right:4px}
+.cat{background:#ff0000;color:#fff}
+.stock{background:#000;color:#fff}
+.price{color:#ff0000;font-weight:bold;margin:.4rem 0}
+.add{background:#ff0000;color:#fff;border:none;padding:.4rem 1rem;border-radius:20px}
+.cart-btn,.admin-btn{background:#ff0000;color:#fff;border:none;padding:.5rem 1rem;border-radius:20px;white-space:nowrap}
+.cart-count{background:#fff;color:#ff0000;border-radius:50%;padding:2px 6px;margin-left:5px}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);z-index:20}
+.modal-content{background:#fff;max-width:520px;margin:5% auto;padding:1.2rem;border-radius:15px;color:#000}
+.close{float:right;font-size:1.5rem;background:none;border:none}
+.cart-item{display:flex;justify-content:space-between;align-items:center;margin:.5rem 0}
+.qty button{padding:2px 8px}
+.total{margin-top:1rem;font-weight:bold}
+.ticket{font-family:monospace;color:#000}
+.print{margin-top:1rem;width:100%;padding:.6rem;background:#000;color:#fff;border:none}
+.form input,.form select{width:100%;padding:.5rem;margin:.4rem 0;border-radius:10px;border:1px solid #ccc}
+.whatsapp{background:#25D366;color:#fff;border:none;padding:.6rem 1rem;border-radius:20px;width:100%;margin-top:.5rem}
+.admin-list{font-size:.9rem}
+.admin-list div{display:flex;justify-content:space-between;align-items:center;margin:.3rem 0}
+@media(max-width:600px){.header-content{flex-wrap:wrap;justify-content:center}.logo{width:100%;text-align:center}}
+@media print{body *{visibility:hidden}.ticket,.ticket *{visibility:visible}.ticket{position:absolute;top:0;left:0;width:100%}.print{display:none}}
+</style>
+</head>
+<body>
+<header class="header">
+<div class="header-content">
+<div class="logo">⚡ M-TECH</div>
+<input class="search" placeholder="Buscar..." oninput="search=this.value;renderProducts()">
+<button class="cart-btn" onclick="openCart()">🛒 <span class="cart-count" id="count">0</span></button>
+<button class="admin-btn" onclick="openAdminLogin()">Admin</button>
+</div>
+</header>
+<div class="hero">
+<h1>M-TECH Servicios & Accesorios</h1>
+<p>Tienda online oficial – Ventas por WhatsApp</p>
+</div>
+<div class="filters">
+<button class="filter-btn active" onclick="filterCat('todos',this)">Todos</button>
+<button class="filter-btn" onclick="filterCat('smartphones',this)">Smartphones</button>
+<button class="filter-btn" onclick="filterCat('audio',this)">Audio</button>
+<button class="filter-btn" onclick="filterCat('accesorios',this)">Accesorios</button>
+</div>
+<div class="products" id="products"></div>
+
+<div class="modal" id="cartModal"><div class="modal-content"><button class="close" onclick="closeCart()">×</button><div id="cart"></div></div></div>
+<div class="modal" id="ticketModal"><div class="modal-content"><button class="close" onclick="closeTicket()">×</button><div id="ticket"></div></div></div>
+<div class="modal" id="loginModal"><div class="modal-content"><button class="close" onclick="loginModal.style.display='none'">×</button><h3>Acceso Administrador</h3><input id="adminPass" type="password" placeholder="Contraseña"><button class="add" onclick="loginAdmin()">Ingresar</button><p id="loginError" style="color:red"></p></div></div>
+<div class="modal" id="adminModal"><div class="modal-content"><button class="close" onclick="logoutAdmin()">Cerrar sesión</button><h3>Panel Admin</h3><div class="admin-list" id="adminList"></div><hr><h4>Agregar producto</h4><div class="form"><input id="pName" placeholder="Nombre"><input id="pPrice" type="number" placeholder="Precio"><select id="pCat"><option>smartphones</option><option>audio</option><option>accesorios</option></select><input id="pStock" type="number" placeholder="Stock"><button class="add" onclick="addProduct()">Agregar</button></div></div></div>
+
+<script>
+/* ================= CONFIG ================= */
+let ADMIN_PASSWORD = localStorage.getItem('adminPass') || 'mtech123';
+let adminLogged = localStorage.getItem('admin') === 'true';
+
+/* ================= DATA ================= */
+let products = JSON.parse(localStorage.getItem('products')) || [
+ {id:1,name:'iPhone 15',price:4500000,cat:'smartphones',icon:'📱',stock:5},
+ {id:2,name:'AirPods Pro',price:850000,cat:'audio',icon:'🎧',stock:8},
+ {id:3,name:'Apple Watch',price:1800000,cat:'accesorios',icon:'⌚',stock:4}
+];
+let cart = JSON.parse(localStorage.getItem('cart')) || [];
+let sales = JSON.parse(localStorage.getItem('sales')) || [];
+let filter='todos', search='';
+
+const productsDiv=document.getElementById('products');
+const cartDiv=document.getElementById('cart');
+const ticket=document.getElementById('ticket');
+
+/* ================= HELPERS ================= */
+function persist(){
+ localStorage.setItem('products',JSON.stringify(products));
+ localStorage.setItem('cart',JSON.stringify(cart));
+ localStorage.setItem('sales',JSON.stringify(sales));
+}
+
+/* ================= SHOP ================= */
+function renderProducts(){
+ productsDiv.innerHTML = products
+ .filter(p=>(filter==='todos'||p.cat===filter) && p.name.toLowerCase().includes(search.toLowerCase()))
+ .map(p=>`<div class="product"><div class="product-img">${p.icon}</div><span class="badge cat">${p.cat}</span><span class="badge stock">Stock ${p.stock}</span><h4>${p.name}</h4><div class="price">₲${p.price.toLocaleString()}</div><button class="add" onclick="add(${p.id})" ${p.stock<=0?'disabled':''}>Agregar</button></div>`)
+ .join('');
+}
+
+function filterCat(c,e){filter=c;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));e.classList.add('active');renderProducts();}
+
+function add(id){
+ let p=products.find(x=>x.id===id);
+ if(!p||p.stock<=0) return;
+ let i=cart.find(x=>x.id===id);
+ i?i.qty++:cart.push({...p,qty:1});
+ p.stock--;
+ update();
+}
+
+function update(){
+ document.getElementById('count').textContent = cart.reduce((s,i)=>s+i.qty,0);
+ persist();
+ renderProducts();
+}
+
+function openCart(){renderCart();document.getElementById('cartModal').style.display='block'}
+function closeCart(){document.getElementById('cartModal').style.display='none'}
+
+function renderCart(){
+ if(!cart.length){cartDiv.innerHTML='Carrito vacío';return;}
+ let total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+ cartDiv.innerHTML = cart.map(i=>`<div class="cart-item"><div>${i.name}</div><div class="qty"><button onclick="qty(${i.id},-1)">−</button>${i.qty}<button onclick="qty(${i.id},1)">+</button></div></div>`).join('') + `<div class="total">Total ₲${total.toLocaleString()}</div><button class="add" onclick="checkout()">Finalizar</button>`;
+}
+
+function qty(id,d){
+ let i=cart.find(x=>x.id===id);
+ if(!i) return;
+ i.qty+=d;
+ if(i.qty<=0) cart=cart.filter(x=>x.id!==id);
+ update(); renderCart();
+}
+
+/* ================= CHECKOUT ================= */
+function checkout(){
+ cartDiv.innerHTML += `<div class="form"><h4>Datos del cliente</h4><input id="cName" placeholder="Nombre" required><input id="cAddress" placeholder="Dirección" required><select id="cPay"><option>Efectivo</option><option>Transferencia</option><option>QR</option></select><button class="add" onclick="confirmCheckout()">Confirmar pedido</button></div>`;
+}
+
+function confirmCheckout(){
+ let nombre=document.getElementById('cName').value, direccion=document.getElementById('cAddress').value, pago=document.getElementById('cPay').value;
+ if(!nombre||!direccion) return alert('Complete los datos');
+ let total=cart.reduce((s,i)=>s+i.price*i.qty,0);
+ let orderId=sales.length+1;
+ let sale={id:orderId,date:new Date().toLocaleString(),cliente:nombre,direccion,pago,total,items:cart};
+ sales.push(sale);
+ let msg=`Pedido #${orderId} M-TECH%0ACliente: ${nombre}%0ADirección: ${direccion}%0APago: ${pago}%0A%0A`+cart.map(i=>`${i.name} x${i.qty}`).join('%0A')+`%0ATotal ₲${total.toLocaleString()}`;
+ ticket.innerHTML=`<div class="ticket"><h3>M-TECH Servicios & Accesorios</h3><b>Pedido #${orderId}</b><br>${nombre}<br>${direccion}<br>${pago}<hr>Total ₲${total.toLocaleString()}<button class="print" onclick="window.print()">Imprimir</button><button class="whatsapp" onclick="window.open('https://wa.me/595992547826?text='+msg)">WhatsApp</button></div>`;
+ cart=[]; persist(); update(); document.getElementById('cartModal').style.display='none'; document.getElementById('ticketModal').style.display='block';
+}
+
+function closeTicket(){document.getElementById('ticketModal').style.display='none'}
+
+/* ================= ADMIN ================= */
+function openAdminLogin(){adminLogged?openAdmin():document.getElementById('loginModal').style.display='block'}
+function loginAdmin(){if(document.getElementById('adminPass').value===ADMIN_PASSWORD){adminLogged=true;localStorage.setItem('admin','true');document.getElementById('loginModal').style.display='none';openAdmin()}else document.getElementById('loginError').textContent='Contraseña incorrecta'}
+function logoutAdmin(){adminLogged=false;localStorage.removeItem('admin');document.getElementById('adminModal').style.display='none'}
+
+function openAdmin(){renderAdmin();document.getElementById('adminModal').style.display='block'}
+
+function renderAdmin(){
+ document.getElementById('adminList').innerHTML = `<h4>Ventas</h4>` +
+ (sales.length ? sales.map(s=>`<div>#${s.id} ₲${s.total.toLocaleString()}<br><small>${s.cliente} | ${s.date}</small></div>`).join('') : '<p>Sin ventas</p>') +
+ `<hr><button class="add" onclick="exportSales()">Exportar Excel</button>
+ <button class="add" onclick="resetSales()">Borrar ventas</button>
+ <hr><h4>Cambiar contraseña</h4>
+ <input id="newPass" placeholder="Nueva contraseña"><button class="add" onclick="changePass()">Guardar</button>
+ <hr><h4>Productos</h4>` +
+ products.map(p=>`<div>${p.name} (${p.stock}) <button onclick="delProd(${p.id})">❌</button></div>`).join('');
+}
+
+function delProd(id){products=products.filter(p=>p.id!==id);persist();renderAdmin();renderProducts();}
+
+function addProduct(){
+ if(!document.getElementById('pName').value||!document.getElementById('pPrice').value||!document.getElementById('pStock').value) return alert('Complete');
+ products.push({id:Date.now(),name:document.getElementById('pName').value,price:+document.getElementById('pPrice').value,cat:document.getElementById('pCat').value,icon:'📦',stock:+document.getElementById('pStock').value});
+ document.getElementById('pName').value=document.getElementById('pPrice').value=document.getElementById('pStock').value='';
+ persist(); renderAdmin(); renderProducts();
+}
+
+function exportSales(){
+ let csv='Pedido,Fecha,Cliente,Total\n'+sales.map(s=>`${s.id},${s.date},${s.cliente},${s.total}`).join('\n');
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv]));a.download='ventas.csv';a.click();
+}
+
+function resetSales(){if(confirm('Borrar ventas?')){sales=[];persist();renderAdmin();}}
+function changePass(){if(document.getElementById('newPass').value){ADMIN_PASSWORD=document.getElementById('newPass').value;localStorage.setItem('adminPass',ADMIN_PASSWORD);alert('Contraseña cambiada')}}
+
+renderProducts(); update();
+</script>
+</body>
+</html>
